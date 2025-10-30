@@ -2,9 +2,22 @@
 
 ## Overview
 
-AquaTrack is a web application designed to help communities and institutions monitor and manage daily water consumption. The application provides tools for tracking water usage trends, receiving conservation tips, and reducing water waste through data-driven insights.
+AquaTrack is a fully functional web application that helps communities and institutions monitor and manage daily water consumption. Users can log water usage entries, visualize consumption trends through interactive charts, receive conservation tips, and generate usage reports to promote sustainable water management.
 
-The system is built as a full-stack TypeScript application with a React frontend and Express backend, following modern web development practices with a focus on clean architecture and user experience.
+The system is built as a full-stack TypeScript application with a React frontend and Express backend, using in-memory storage for data persistence within the session.
+
+## Current Status
+
+**Completed Features:**
+- ✅ Water usage entry form with date picker, location selector, and volume input
+- ✅ Real-time dashboard with metrics (Today's Usage, Weekly Average, Monthly Total, Total Entries)
+- ✅ Interactive charts showing daily, weekly, and monthly usage trends
+- ✅ Automated high-usage alerts when daily consumption exceeds 1,500 liters
+- ✅ Weekly and monthly usage reports with totals and averages
+- ✅ Conservation tips section with categorized recommendations
+- ✅ Light/dark mode theme toggle with localStorage persistence
+- ✅ Fully responsive design for mobile, tablet, and desktop
+- ✅ End-to-end tested and verified working
 
 ## User Preferences
 
@@ -99,20 +112,66 @@ Preferred communication style: Simple, everyday language.
 - Date-fns library for date manipulation and formatting
 - Filtering and sorting performed client-side after data fetch
 
-## External Dependencies
+## Data Model
 
-### Database
-- PostgreSQL via Neon serverless driver (@neondatabase/serverless)
-- Drizzle ORM for type-safe database queries and migrations
-- Database connection string configured via DATABASE_URL environment variable
-- Migration files stored in /migrations directory
+**WaterUsageEntry Schema** (`shared/schema.ts`):
+- `id` (varchar, UUID): Auto-generated primary key
+- `date` (date): Date of water usage in YYYY-MM-DD format
+- `location` (text): Department or building location (Building A, Building B, Cafeteria, Gym, Outdoor/Landscaping)
+- `volume` (integer): Water volume in liters
+
+**Type Safety**:
+- Shared TypeScript types between frontend and backend
+- Zod validation on API requests using `insertWaterUsageEntrySchema`
+- Drizzle ORM schema for future database migration
+
+## API Endpoints
+
+All endpoints use `/api` prefix:
+
+**GET /api/entries**
+- Returns all water usage entries sorted by date (newest first)
+- Response: Array of WaterUsageEntry objects
+
+**POST /api/entries**
+- Creates a new water usage entry
+- Request body: `{ date: "YYYY-MM-DD", location: string, volume: number }`
+- Response: 201 with created entry | 400 with validation error
+
+**GET /api/entries/:id**
+- Retrieves a specific entry by ID
+- Response: 200 with entry | 404 if not found
+
+**PUT /api/entries/:id**
+- Updates an existing entry
+- Request body: Partial entry data
+- Response: 200 with updated entry | 404 if not found
+
+**DELETE /api/entries/:id**
+- Deletes an entry
+- Response: 204 on success | 404 if not found
+
+## Storage Implementation
+
+**Current**: In-memory storage using MemStorage class
+- Data persists within the application session
+- Entries stored in a Map with UUID keys
+- Automatic date-based sorting for retrieval
+- Complete CRUD operations: create, read, update, delete
+
+**Future Migration Path**:
+- Database schema already defined using Drizzle ORM
+- Ready to migrate to PostgreSQL when persistence across sessions is needed
+- Environment variable `DATABASE_URL` for database connection (not currently used)
+
+## External Dependencies
 
 ### UI Libraries
 - Radix UI primitives (20+ component packages) for accessible headless components
-- Recharts for data visualization
+- Recharts for interactive data visualization (line charts, bar charts)
 - Lucide React for icon components
-- date-fns for date manipulation
-- cmdk for command palette functionality
+- date-fns for date manipulation and formatting
+- Shadcn UI components (Card, Button, Form, Tabs, Calendar, etc.)
 
 ### Development Tools
 - tsx for running TypeScript in Node.js during development
@@ -129,6 +188,46 @@ Preferred communication style: Simple, everyday language.
 - React Hook Form for performant form state management
 - @hookform/resolvers for Zod integration
 
-### Session Management
-- connect-pg-simple for PostgreSQL-backed session storage (configured but not actively used in current implementation)
-- Express session middleware support prepared for future authentication
+## Key Features Explained
+
+### Water Usage Logging
+- Users select a date using an interactive calendar picker
+- Choose from predefined locations (Building A, Building B, Cafeteria, Gym, Outdoor/Landscaping)
+- Enter water volume in liters
+- Form validates all fields before submission
+- Success/error toast notifications provide immediate feedback
+- Form clears automatically after successful submission
+
+### Real-Time Dashboard
+- **Metrics**: Four key statistics update instantly when new entries are logged
+  - Today's Usage: Sum of all entries for current date
+  - Weekly Average: Average daily usage over last 7 days
+  - Monthly Total: Sum of all entries from last 30 days
+  - Total Entries: Count of all logged entries
+- **Charts**: Interactive visualizations with tabbed interface
+  - Daily: Line chart showing usage for last 7 days
+  - Weekly: Bar chart comparing usage across last 4 weeks
+  - Monthly: Bar chart displaying usage over last 6 months
+- **Alerts**: Automatic detection of high usage days
+  - Triggers when daily total exceeds 1,500 liters
+  - Shows aggregated daily total and number of entries
+  - Dismissible alert banner at top of dashboard
+
+### Reports Section
+- Weekly Report: Last 7 days total, daily average, and period label
+- Monthly Report: Last 30 days total, daily average, and period label
+- Export button prepared for future CSV/PDF export functionality
+
+### Conservation Tips
+- Six actionable water-saving recommendations
+- Categorized as Indoor or Outdoor
+- Impact level badges (High, Medium, Low)
+- Topics include leak repair, low-flow installations, timing strategies
+- Card-based layout with hover interactions
+
+### Theme Support
+- Light/dark mode toggle in header
+- Theme preference persists in localStorage
+- Smooth transitions between themes
+- All components, charts, and UI elements fully styled for both modes
+- Water-themed color palette (teal/blue primary colors)
