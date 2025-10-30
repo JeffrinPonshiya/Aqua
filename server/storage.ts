@@ -1,37 +1,49 @@
-import { type User, type InsertUser } from "@shared/schema";
+import { type WaterUsageEntry, type InsertWaterUsageEntry } from "@shared/schema";
 import { randomUUID } from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  getAllEntries(): Promise<WaterUsageEntry[]>;
+  getEntryById(id: string): Promise<WaterUsageEntry | undefined>;
+  createEntry(entry: InsertWaterUsageEntry): Promise<WaterUsageEntry>;
+  updateEntry(id: string, entry: Partial<InsertWaterUsageEntry>): Promise<WaterUsageEntry | undefined>;
+  deleteEntry(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private entries: Map<string, WaterUsageEntry>;
 
   constructor() {
-    this.users = new Map();
+    this.entries = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getAllEntries(): Promise<WaterUsageEntry[]> {
+    return Array.from(this.entries.values()).sort((a, b) => {
+      return new Date(b.date).getTime() - new Date(a.date).getTime();
+    });
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getEntryById(id: string): Promise<WaterUsageEntry | undefined> {
+    return this.entries.get(id);
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createEntry(insertEntry: InsertWaterUsageEntry): Promise<WaterUsageEntry> {
     const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+    const entry: WaterUsageEntry = { ...insertEntry, id };
+    this.entries.set(id, entry);
+    return entry;
+  }
+
+  async updateEntry(id: string, updateData: Partial<InsertWaterUsageEntry>): Promise<WaterUsageEntry | undefined> {
+    const existing = this.entries.get(id);
+    if (!existing) return undefined;
+    
+    const updated: WaterUsageEntry = { ...existing, ...updateData };
+    this.entries.set(id, updated);
+    return updated;
+  }
+
+  async deleteEntry(id: string): Promise<boolean> {
+    return this.entries.delete(id);
   }
 }
 

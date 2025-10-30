@@ -8,15 +8,56 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { InsertWaterUsageEntry } from "@shared/schema";
 
 export default function UsageEntryForm() {
   const [date, setDate] = useState<Date | undefined>(new Date());
   const [volume, setVolume] = useState("");
   const [location, setLocation] = useState("");
+  const { toast } = useToast();
+
+  const createEntryMutation = useMutation({
+    mutationFn: async (data: InsertWaterUsageEntry) => {
+      return await apiRequest("POST", "/api/entries", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/entries"] });
+      toast({
+        title: "Success",
+        description: "Water usage logged successfully",
+      });
+      setVolume("");
+      setLocation("");
+      setDate(new Date());
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to log water usage",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Usage entry submitted:", { date, volume, location });
+    if (!date || !location || !volume) {
+      toast({
+        title: "Validation Error",
+        description: "Please fill in all fields",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createEntryMutation.mutate({
+      date: format(date, "yyyy-MM-dd"),
+      location,
+      volume: parseInt(volume),
+    });
   };
 
   return (
@@ -78,8 +119,13 @@ export default function UsageEntryForm() {
             />
           </div>
 
-          <Button type="submit" className="w-full" data-testid="button-submit-usage">
-            Log Usage
+          <Button 
+            type="submit" 
+            className="w-full" 
+            data-testid="button-submit-usage"
+            disabled={createEntryMutation.isPending}
+          >
+            {createEntryMutation.isPending ? "Logging..." : "Log Usage"}
           </Button>
         </form>
       </CardContent>

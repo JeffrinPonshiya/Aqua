@@ -9,34 +9,43 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Wrench, Sprout, Clock } from "lucide-react";
 import heroImage from "@assets/generated_images/Water_conservation_technology_illustration_570c9732.png";
-
-const dailyData = [
-  { name: 'Mon', usage: 1200 },
-  { name: 'Tue', usage: 1350 },
-  { name: 'Wed', usage: 980 },
-  { name: 'Thu', usage: 1100 },
-  { name: 'Fri', usage: 1450 },
-  { name: 'Sat', usage: 1600 },
-  { name: 'Sun', usage: 1247 },
-];
-
-const weeklyData = [
-  { name: 'Week 1', usage: 8500 },
-  { name: 'Week 2', usage: 7800 },
-  { name: 'Week 3', usage: 9200 },
-  { name: 'Week 4', usage: 8653 },
-];
-
-const monthlyData = [
-  { name: 'Jan', usage: 32000 },
-  { name: 'Feb', usage: 29500 },
-  { name: 'Mar', usage: 31200 },
-  { name: 'Apr', usage: 28900 },
-  { name: 'May', usage: 33500 },
-  { name: 'Jun', usage: 35240 },
-];
+import { useQuery } from "@tanstack/react-query";
+import type { WaterUsageEntry } from "@shared/schema";
+import { 
+  calculateDailyData, 
+  calculateWeeklyData, 
+  calculateMonthlyData,
+  getTodayUsage,
+  getWeeklyAverage,
+  getMonthlyTotal,
+  getHighUsageDays
+} from "@/lib/dataUtils";
+import { format, parseISO } from "date-fns";
 
 export default function Dashboard() {
+  const { data: entries = [], isLoading } = useQuery<WaterUsageEntry[]>({
+    queryKey: ["/api/entries"],
+  });
+
+  const dailyData = calculateDailyData(entries, 7);
+  const weeklyData = calculateWeeklyData(entries, 4);
+  const monthlyData = calculateMonthlyData(entries, 6);
+
+  const todayUsage = getTodayUsage(entries);
+  const weeklyAverage = getWeeklyAverage(entries);
+  const monthlyTotal = getMonthlyTotal(entries);
+  const highUsageDays = getHighUsageDays(entries, 1500);
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <Droplets className="h-12 w-12 text-primary mx-auto mb-4 animate-pulse" />
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-50 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
@@ -67,40 +76,42 @@ export default function Dashboard() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 md:px-6 py-8 space-y-8">
-        <div className="space-y-4">
-          <AlertBanner
-            type="critical"
-            message="High water usage detected on Oct 28 - 2,450 liters (67% above average)"
-            date="2 days ago"
-          />
-        </div>
+        {highUsageDays.length > 0 && (
+          <div className="space-y-4">
+            {highUsageDays.slice(0, 1).map((day) => (
+              <AlertBanner
+                key={day.date}
+                type="critical"
+                message={`High water usage detected on ${format(parseISO(day.date), "MMM dd")} - ${day.total.toLocaleString()} liters (${day.entries.length} ${day.entries.length === 1 ? 'entry' : 'entries'})`}
+                date={format(parseISO(day.date), "PPP")}
+              />
+            ))}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard
             title="Today's Usage"
-            value="1,247"
+            value={todayUsage.toLocaleString()}
             unit="liters"
             icon={Droplets}
-            trend={{ value: "15%", isPositive: true }}
           />
           <MetricCard
             title="Weekly Average"
-            value="8,653"
+            value={weeklyAverage.toLocaleString()}
             unit="liters"
             icon={TrendingDown}
-            trend={{ value: "8%", isPositive: true }}
           />
           <MetricCard
             title="Monthly Total"
-            value="35,240"
+            value={monthlyTotal.toLocaleString()}
             unit="liters"
             icon={Calendar}
-            trend={{ value: "3%", isPositive: false }}
           />
           <MetricCard
-            title="Water Saved"
-            value="1,200"
-            unit="liters"
+            title="Total Entries"
+            value={entries.length.toString()}
+            unit="logged"
             icon={Lightbulb}
           />
         </div>

@@ -2,30 +2,45 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Download, TrendingDown, TrendingUp } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import type { WaterUsageEntry } from "@shared/schema";
+import { subDays, parseISO } from "date-fns";
 
 interface ReportData {
   period: string;
   total: number;
   average: number;
-  comparison: {
-    value: string;
-    isIncrease: boolean;
+}
+
+function calculateWeeklyReport(entries: WaterUsageEntry[]): ReportData {
+  const sevenDaysAgo = subDays(new Date(), 7);
+  const recentEntries = entries.filter(entry => {
+    const entryDate = parseISO(entry.date);
+    return entryDate >= sevenDaysAgo;
+  });
+  
+  const total = recentEntries.reduce((sum, entry) => sum + entry.volume, 0);
+  return {
+    period: "Last 7 Days",
+    total,
+    average: Math.round(total / 7),
   };
 }
 
-const weeklyReport: ReportData = {
-  period: "Last 7 Days",
-  total: 8653,
-  average: 1236,
-  comparison: { value: "15%", isIncrease: false },
-};
-
-const monthlyReport: ReportData = {
-  period: "This Month",
-  total: 35240,
-  average: 1175,
-  comparison: { value: "3%", isIncrease: true },
-};
+function calculateMonthlyReport(entries: WaterUsageEntry[]): ReportData {
+  const thirtyDaysAgo = subDays(new Date(), 30);
+  const recentEntries = entries.filter(entry => {
+    const entryDate = parseISO(entry.date);
+    return entryDate >= thirtyDaysAgo;
+  });
+  
+  const total = recentEntries.reduce((sum, entry) => sum + entry.volume, 0);
+  return {
+    period: "Last 30 Days",
+    total,
+    average: Math.round(total / 30),
+  };
+}
 
 function ReportCard({ data }: { data: ReportData }) {
   return (
@@ -53,20 +68,10 @@ function ReportCard({ data }: { data: ReportData }) {
 
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground">vs Previous Period</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">Period</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className={`flex items-center gap-1 ${data.comparison.isIncrease ? 'text-destructive' : 'text-chart-2'}`}>
-              {data.comparison.isIncrease ? (
-                <TrendingUp className="h-4 w-4" />
-              ) : (
-                <TrendingDown className="h-4 w-4" />
-              )}
-              <span className="text-2xl font-bold">{data.comparison.value}</span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {data.comparison.isIncrease ? "increase" : "decrease"}
-            </p>
+            <div className="text-lg font-semibold">{data.period}</div>
           </CardContent>
         </Card>
       </div>
@@ -80,6 +85,13 @@ function ReportCard({ data }: { data: ReportData }) {
 }
 
 export default function ReportsSection() {
+  const { data: entries = [] } = useQuery<WaterUsageEntry[]>({
+    queryKey: ["/api/entries"],
+  });
+
+  const weeklyReport = calculateWeeklyReport(entries);
+  const monthlyReport = calculateMonthlyReport(entries);
+
   return (
     <Card data-testid="section-reports">
       <CardHeader>
