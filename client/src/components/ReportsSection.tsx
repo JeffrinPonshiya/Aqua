@@ -42,7 +42,7 @@ function calculateMonthlyReport(entries: WaterUsageEntry[]): ReportData {
   };
 }
 
-function ReportCard({ data }: { data: ReportData }) {
+function ReportCard({ data, onExport }: { data: ReportData; onExport: (d: ReportData) => void }) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -76,7 +76,7 @@ function ReportCard({ data }: { data: ReportData }) {
         </Card>
       </div>
 
-      <Button className="w-full md:w-auto" data-testid="button-export-report">
+      <Button className="w-full md:w-auto" data-testid="button-export-report" onClick={() => onExport(data)}>
         <Download className="h-4 w-4 mr-2" />
         Export Report
       </Button>
@@ -92,6 +92,28 @@ export default function ReportsSection() {
   const weeklyReport = calculateWeeklyReport(entries);
   const monthlyReport = calculateMonthlyReport(entries);
 
+  function handleExport(report: ReportData) {
+    // Build a simple CSV summary containing the report metadata
+    const rows = [
+      ["Metric", "Value"],
+      ["Period", report.period],
+      ["Total", report.total.toString()],
+      ["Average", report.average.toString()],
+    ];
+
+  const csv = rows.map(r => r.map(c => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const fileName = `report-${report.period.replace(/\s+/g, "-").toLowerCase()}-${new Date().toISOString().slice(0,10)}.csv`;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(link.href);
+  }
+
   return (
     <Card data-testid="section-reports">
       <CardHeader>
@@ -104,10 +126,10 @@ export default function ReportsSection() {
             <TabsTrigger value="monthly" data-testid="tab-monthly">Monthly</TabsTrigger>
           </TabsList>
           <TabsContent value="weekly">
-            <ReportCard data={weeklyReport} />
+            <ReportCard data={weeklyReport} onExport={handleExport} />
           </TabsContent>
           <TabsContent value="monthly">
-            <ReportCard data={monthlyReport} />
+            <ReportCard data={monthlyReport} onExport={handleExport} />
           </TabsContent>
         </Tabs>
       </CardContent>
